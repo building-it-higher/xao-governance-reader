@@ -593,6 +593,35 @@ class TestWatch(unittest.TestCase):
             xr.save_watch_state(path, dict(self.KNOWN))
             self.assertEqual(xr.load_watch_state(path), self.KNOWN)
 
+    def test_state_save_leaves_no_temp_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "state.json")
+            xr.save_watch_state(path, dict(self.KNOWN))
+            self.assertEqual(os.listdir(tmp), ["state.json"])
+
+    def test_state_save_refuses_symlink_target(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            real = os.path.join(tmp, "real.json")
+            link = os.path.join(tmp, "link.json")
+            with open(real, "w", encoding="utf-8") as fh:
+                fh.write("{}")
+            os.symlink(real, link)
+            with self.assertRaises(xr.ReaderError):
+                xr.save_watch_state(link, dict(self.KNOWN))
+            with open(real, "r", encoding="utf-8") as fh:
+                self.assertEqual(fh.read(), "{}")
+
+    def test_state_save_refuses_missing_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "nope", "state.json")
+            with self.assertRaises(xr.ReaderError):
+                xr.save_watch_state(path, dict(self.KNOWN))
+
+    def test_state_save_refuses_directory_target(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(xr.ReaderError):
+                xr.save_watch_state(tmp, dict(self.KNOWN))
+
     def test_failed_read_preserves_previous_state(self):
         # F3: an incomplete enumeration (missing cursor) must not
         # commit a new observation over the previous state.

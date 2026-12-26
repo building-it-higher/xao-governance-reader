@@ -71,6 +71,7 @@ import json
 import os
 import re
 import sys
+import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -1111,15 +1112,48 @@ def load_watch_state(path):
     return contracts
 
 
+def validate_state_path(path):
+    """Refuse a watch state path that cannot be written safely.
+
+    The operator chooses the path (--state / XAO_READER_STATE),
+    but the write itself is defended: the parent must be an
+    existing directory, and the target must not be a directory
+    or a symlink (a symlinked state file could redirect the
+    write somewhere the operator never named).
+    """
+    parent = os.path.dirname(os.path.abspath(path))
+    if not os.path.isdir(parent):
+        raise ReaderError(
+            f"watch state directory {parent} does not exist")
+    if os.path.isdir(path):
+        raise ReaderError(f"watch state path {path} is a directory")
+    if os.path.islink(path):
+        raise ReaderError(
+            f"watch state path {path} is a symlink; refusing to "
+            "write through it")
+
+
 def save_watch_state(path, contracts):
+    validate_state_path(path)
     state = {
         "contracts": contracts,
         "updated_at": datetime.now(timezone.utc).isoformat(),
     }
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as fh:
-        json.dump(state, fh, indent=2, sort_keys=True)
-    os.replace(tmp, path)
+    parent = os.path.dirname(os.path.abspath(path))
+    fd, tmp = tempfile.mkstemp(
+        dir=parent, prefix=".watch-state-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(state, fh, indent=2, sort_keys=True)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
 
 
 def diff_new_contracts(known, current):

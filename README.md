@@ -68,10 +68,19 @@ Output is JSON, with one plain summary line.
 
 ## Status
 
-Version 0.4. Cleared under independent review: all seven
-audit findings closed, 89 of 89 tests passing. Published
+Version 0.4.1. Cleared under independent review: all seven
+audit findings closed, 93 of 93 tests passing. Published
 from a clean history; the development repository remains
 private. License: MIT — see LICENSE.
+
+Maintenance in 0.4.1 (2026-12-25, prompted by an external
+SkillSpector scan): the watch state write is hardened —
+the state path is validated (existing parent directory, no
+directory or symlink target) and the temporary file is
+created unpredictably in the same directory before the
+atomic replace. The shipped fixture is documented as the
+inert, synthetic test data it is (fixtures/README.md). No
+behavior or state-format change.
 
 ## Credit
 
